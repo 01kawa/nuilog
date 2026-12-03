@@ -14,14 +14,14 @@ $og = ['title'=>($nui['name'] . 'のポスト'), 'desc'=>mb_substr($p['body'],0,
 page_head('ポスト詳細','tl',$og);
 post_card($p, $nuis, $albums, $admin);
 ?>
-<?php if($photos): ?>
-<div class="card"><h3>🖼️ 写真 <?=count($photos)?>枚（タップで大きく見られます）</h3>
-<div class="gallery">
+<?php if($photos && $admin): ?>
+<div class="card"><h3>🛠️ 管理用フィルムストリップ（あなたにだけ見えています）</h3>
+<div class="filmstrip">
 <?php foreach($photos as $i => $ph): ?>
-<figure><button type="button" class="gallery-open viewer-open" data-group="post-<?=$id?>" data-index="<?=$i?>"><img src="uploads/<?=h($ph['thumb_file'])?>" alt="" loading="lazy"></button>
-<figcaption class="meta"><?php if(!empty($ph['is_cover'])) echo '⭐ カバー写真　'; ?>
-<?php if($admin) echo '<a href="original.php?photo='.(int)$ph['id'].'">原画をダウンロード</a>'; ?></figcaption></figure>
-<?php endforeach; ?></div></div>
+<div class="film-item"><button type="button" class="viewer-open" data-group="post-<?=$id?>" data-index="<?=$i?>"><img src="uploads/<?=h($ph['thumb_file'])?>" alt="" loading="lazy"></button>
+<div class="film-meta"><?php if(!empty($ph['is_cover'])) echo '⭐カバー<br>'; ?><a href="original.php?photo=<?=(int)$ph['id']?>">原画DL</a></div></div>
+<?php endforeach; ?></div>
+<p class="meta">カバーの変更や写真の削除は、このポストの「編集」からできます。</p></div>
 <?php endif; ?>
 <div class="card"><h3>🔗 共有</h3>
 <p class="memo">このポストのリンク：<input type="text" readonly value="<?=h($shareUrl)?>" onclick="this.select()"></p>

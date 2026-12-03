@@ -48,6 +48,11 @@ label{font-size:13px;font-weight:700;display:block;margin:14px 0 6px}
 .gallery figure{margin:0}
 .gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;display:block}
 .gallery-open{border:0;padding:0;background:none;width:100%;cursor:pointer;display:block}
+.filmstrip{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.film-item{flex:0 0 auto;width:64px;text-align:center}
+.film-item button{border:0;padding:0;background:none;cursor:pointer;display:block;width:64px;height:64px}
+.film-item img{width:64px;height:64px;object-fit:cover;border-radius:8px;display:block}
+.film-meta{font-size:11px;line-height:1.5;margin-top:2px}
 button.photo-cell{border:0;padding:0;width:100%;cursor:pointer;font:inherit;text-align:left}
 .post-date{color:#6b7280}
 .post-date:hover{text-decoration:underline}
