@@ -9,7 +9,8 @@ $sql .= " ORDER BY created_at DESC, id DESC LIMIT 100";
 $posts = db()->query($sql)->fetchAll(PDO::FETCH_ASSOC);
 page_head('TL','tl');
 ?>
-<div class="card tl-head"><p class="memo">🧸 この子達が投稿しています</p>
+<?php $stripText = setting('strip_text', '🧸 この子達が投稿しています'); ?>
+<div class="card tl-head"><?php if ($stripText): ?><p class="memo"><?=h($stripText)?></p><?php endif; ?>
 <div class="nui-strip">
 <?php foreach($nuis as $n): ?>
 <a class="nui-icon" href="<?=h(nui_url($n))?>" title="<?=h($n['name'])?> <?=h(nui_handle($n))?>"><?= nui_avatar($n, 48) ?></a>

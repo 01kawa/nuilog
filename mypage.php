@@ -45,6 +45,7 @@ if ($admin && $_SERVER['REQUEST_METHOD']==='POST') {
     } elseif ($action === 'site') {
         $title = trim($_POST['site_title'] ?? '');
         if ($title !== '') set_setting('site_title', $title);
+        if (isset($_POST['strip_text'])) set_setting('strip_text', mb_substr(trim((string)$_POST['strip_text']), 0, 100));
         header('Location: mypage.php?msg='.urlencode('設定を保存しました')); exit;
     }
     $nuis = nuis(); $albums = albums();
@@ -106,6 +107,8 @@ page_head('マイページ','');
 <div class="card"><h3>⚙️ 設定・バックアップ</h3>
 <form method="post"><input type="hidden" name="csrf" value="<?=h(csrf_token())?>"><input type="hidden" name="action" value="site">
 <label>サイト名</label><input type="text" name="site_title" value="<?=h(setting('site_title', SITE_DEFAULT) ?? '')?>">
+<label>TLの紹介文（アイコン帯の見出し）</label><input type="text" name="strip_text" value="<?=h(setting('strip_text', '🧸 この子達が投稿しています') ?? '')?>" placeholder="例：💀俺たちが投稿しています">
+<p class="memo">空欄にすると見出しを隠せます。絵文字も使えます。</p>
 <p><button class="btn small" type="submit">保存</button></p></form>
 <p class="memo">バックアップは FTP で <code>data/</code>（DBと原画）と <code>uploads/</code>（表示用写真・アイコン）をダウンロードするだけです。原画は公開フォルダに置いていないので、見るにはログインが必要です。</p></div>
 <script>
