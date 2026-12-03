@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ぬいログ デモ | ぬい撮り専用ログ</title>
+<meta name="description" content="ぬい撮り専用ログ「ぬいログ」の体験デモ。サンプルデータでTL・カレンダー・マップを触れます。">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;background:#fdf7f4;color:#26221f}
+a{color:#e05260;text-decoration:none}
+header.top{position:sticky;top:0;z-index:500;background:#fff;border-bottom:1px solid #f0e2dc;padding:10px 14px;display:flex;align-items:center;gap:8px}
+header.top .logo{font-weight:800;font-size:19px}
+header.top .demo-badge{background:#f43f5e;color:#fff;font-size:11px;border-radius:999px;padding:2px 8px;font-weight:700}
+header.top .gh{margin-left:auto;font-size:13px}
+.demo-note{background:#fff7ed;border-bottom:1px solid #fed7aa;color:#9a3412;font-size:12.5px;padding:7px 14px;text-align:center}
+main{max-width:720px;margin:0 auto;padding:12px 12px 96px}
+.card{background:#fff;border:1px solid #f0e2dc;border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.card h3{margin:2px 0 10px;font-size:15px}
+.post{display:flex;gap:10px}
+.avatar{width:46px;height:46px;border-radius:50%;object-fit:cover;flex:0 0 auto;cursor:pointer}
+.post-main{flex:1;min-width:0}
+.post-head{font-size:14px}
+.post-head b{cursor:pointer}
+.handle{color:#8a7f78;font-weight:400}
+.post-date{color:#8a7f78;font-size:12.5px}
+.post-body{font-size:14.5px;line-height:1.65;margin:4px 0 8px;white-space:pre-wrap;word-break:break-word}
+.photo-grid{display:grid;gap:4px;border-radius:12px;overflow:hidden}
+.photo-grid.n1{grid-template-columns:1fr}
+.photo-grid.n2,.photo-grid.n3,.photo-grid.n4{grid-template-columns:1fr 1fr}
+.photo-cell{border:0;padding:0;background:none;cursor:pointer;position:relative;display:block}
+.photo-cell img{width:100%;aspect-ratio:1.2;object-fit:cover;display:block}
+.photo-cell .more{position:absolute;inset:0;background:rgba(0,0,0,.45);color:#fff;font-size:22px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.meta{color:#8a7f78;font-size:12.5px;margin-top:6px}
+.meta span{margin-right:10px}
+.nui-strip{display:flex;gap:14px;flex-wrap:wrap}
+.nui-strip .one{text-align:center;width:64px;cursor:pointer}
+.nui-strip img{width:54px;height:54px;border-radius:50%;object-fit:cover}
+.nui-strip .nm{font-size:11.5px;margin-top:2px}
+footer.nav{position:fixed;left:0;right:0;bottom:0;z-index:500;background:#fff;border-top:1px solid #f0e2dc;display:flex;justify-content:space-around;padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+footer.nav button{border:0;background:none;font-size:11px;color:#8a7f78;display:flex;flex-direction:column;align-items:center;gap:1px;cursor:pointer;padding:2px 8px}
+footer.nav button .ic{font-size:20px}
+footer.nav button.on{color:#f43f5e;font-weight:700}
+.fab{position:fixed;right:16px;bottom:86px;z-index:600;width:54px;height:54px;border-radius:50%;border:0;background:#f43f5e;color:#fff;font-size:28px;box-shadow:0 4px 14px rgba(244,63,94,.4);cursor:pointer}
+table.cal{width:100%;border-collapse:collapse;table-layout:fixed}
+table.cal th{font-size:12px;color:#8a7f78;padding:4px 0}
+table.cal td{border:1px solid #f3e7e1;height:74px;vertical-align:top;padding:0;position:relative}
+table.cal td .dnum{font-size:11.5px;padding:3px 5px;color:#57504b}
+table.cal td.dim .dnum{color:#c9bcb4}
+table.cal td a.cell{display:block;height:100%}
+table.cal td img{width:100%;height:48px;object-fit:cover;display:block}
+table.cal td .cnt{position:absolute;right:3px;bottom:3px;background:#f43f5e;color:#fff;font-size:10.5px;border-radius:999px;padding:0 6px;font-weight:700}
+.cal-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.cal-nav button{border:1px solid #f0e2dc;background:#fff;border-radius:8px;padding:4px 12px;cursor:pointer}
+#map{height:52vh;border-radius:14px;border:1px solid #f0e2dc}
+.pin{border-radius:50%;border:3px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.35);object-fit:cover}
+.pin-wrap{position:relative}
+.pin-cnt{position:absolute;top:-6px;right:-6px;background:#f43f5e;color:#fff;font-size:10.5px;border-radius:999px;padding:0 6px;font-weight:700;border:2px solid #fff}
+.conquest{display:flex;gap:10px;text-align:center}
+.conquest div{flex:1;background:#fff7f4;border-radius:10px;padding:8px 4px}
+.conquest b{font-size:19px;display:block}
+.place-row{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #f6ece7;cursor:pointer}
+.place-row:last-child{border-bottom:0}
+.place-row img{width:52px;height:52px;border-radius:10px;object-fit:cover}
+.tagchip{display:inline-block;background:#fff1f2;border:1px solid #fecdd3;color:#be123c;border-radius:999px;padding:3px 11px;font-size:13px;margin:0 6px 8px 0;cursor:pointer}
+input[type=text],textarea,select{width:100%;border:1px solid #e7d8d1;border-radius:10px;padding:9px 11px;font-size:14.5px;font-family:inherit;background:#fff}
+.btn{display:inline-block;background:#f43f5e;color:#fff;border:0;border-radius:999px;padding:8px 18px;font-size:14px;font-weight:700;cursor:pointer}
+.btn.sub{background:#fff;color:#57504b;border:1px solid #e7d8d1}
+.album-row{display:flex;gap:10px;align-items:center;cursor:pointer;padding:6px 0}
+.album-row img{width:64px;height:64px;border-radius:10px;object-fit:cover}
+#viewer{position:fixed;inset:0;background:#000;z-index:1000;display:none;flex-direction:column}
+#viewer.open{display:flex}
+#viewer .vimg{flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden}
+#viewer img{max-width:100%;max-height:100%;object-fit:contain}
+#viewer .vbar{display:flex;align-items:center;justify-content:space-between;color:#fff;padding:10px 14px;font-size:14px}
+#viewer button{background:none;border:0;color:#fff;font-size:22px;cursor:pointer;padding:4px 10px}
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:900;display:none;align-items:flex-end;justify-content:center}
+#sheet.open{display:flex}
+#sheet .box{background:#fff;width:100%;max-width:720px;border-radius:18px 18px 0 0;padding:16px;max-height:88vh;overflow:auto}
+.pick-nui{display:flex;gap:12px;margin:8px 0}
+.pick-nui label{text-align:center;cursor:pointer;font-size:12px}
+.pick-nui input{display:none}
+.pick-nui img{width:52px;height:52px;border-radius:50%;object-fit:cover;border:3px solid transparent}
+.pick-nui input:checked+img{border-color:#f43f5e}
+.pick-photo{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.pick-photo label{cursor:pointer}
+.pick-photo input{display:none}
+.pick-photo img{width:64px;height:64px;border-radius:8px;object-fit:cover;border:3px solid transparent}
+.pick-photo input:checked+img{border-color:#f43f5e}
+.hidden{display:none}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:150px;background:#26221f;color:#fff;border-radius:999px;padding:8px 16px;font-size:13px;z-index:1200;display:none}
+.grid-photos{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px}
+.grid-photos img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:6px;cursor:pointer}
+#minimap{height:220px;border-radius:12px;border:1px solid #f0e2dc}
+.backlink{font-size:13.5px;display:inline-block;margin-bottom:10px;cursor:pointer;color:#e05260}
+</style>
+</head>
+<body>
+<header class="top"><span class="logo">🧸 ぬいログ</span><span class="demo-badge">DEMO</span><a class="gh" href="https://github.com/01kawa/nuilog" target="_blank" rel="noopener">GitHubで見る →</a></header>
+<div class="demo-note">これは体験デモです。サンプルデータで表示していて、投稿しても保存されません。本物は自分のサーバーに設置して使います。</div>
+<main id="app"></main>
+<button class="fab" id="fab" title="投稿する">＋</button>
+<footer class="nav" id="footnav"></footer>
+
+<div id="viewer">
+  <div class="vbar"><button id="vclose">✕</button><span id="vcnt"></span><span style="width:44px"></span></div>
+  <div class="vimg" id="vimgwrap"><img id="vimg" alt=""></div>
+  <div class="vbar"><button id="vprev">‹</button><span id="vname"></span><button id="vnext">›</button></div>
+</div>
+
+<div id="sheet"><div class="box">
+<h3 style="margin:4px 0 8px">ポストする（デモ）</h3>
+<div class="meta">投稿する子</div>
+<div class="pick-nui" id="picknui"></div>
+<textarea id="ctext" rows="3" placeholder="今日はどこに行った？ #タグ も書けます"></textarea>
+<div class="meta" style="margin-top:8px">写真を1枚選ぶ</div>
+<div class="pick-photo" id="pickphoto"></div>
+<p><button class="btn" id="cpost">投稿する</button> <button class="btn sub" id="ccancel">やめる</button></p>
+<p class="meta">デモなので、投稿はこの画面の中だけに表示されて保存されません。</p>
+</div></div>
+<div class="toast" id="toast"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const day=86400000, now=new Date();
+const dstr=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const daysAgo=n=>new Date(now.getTime()-n*day);
+const yearsAgoMD=(y)=>{const d=new Date(now); d.setFullYear(d.getFullYear()-y); return d;};
+
+const NUIS=[
+ {id:1,name:'くまお',handle:'kumao',icon:'img/nui-kumao.jpg',intro:'🧸 ぼくです！カフェと電車がすき'},
+ {id:2,name:'うさこ',handle:'usako',icon:'img/nui-usako.jpg',intro:'🐰 わたしです。お花と夜市がすき'},
+ {id:3,name:'みけ',handle:'mike',icon:'img/nui-mike.jpg',intro:'🐱 あたしです。水族館と湖がすき'},
+];
+const PLACES=[
+ {key:'cafe',name:'森のカフェ',lat:35.671,lon:139.652,pref:'東京都',country:'日本',img:'img/scene-cafe.jpg'},
+ {key:'sakura',name:'さくら公園',lat:35.686,lon:139.694,pref:'東京都',country:'日本',img:'img/scene-sakura.jpg'},
+ {key:'aqua',name:'港の水族館',lat:34.655,lon:135.428,pref:'大阪府',country:'日本',img:'img/scene-aqua.jpg'},
+ {key:'lake',name:'山の湖',lat:36.238,lon:138.178,pref:'長野県',country:'日本',img:'img/scene-lake.jpg'},
+ {key:'market',name:'川辺の夜市',lat:25.033,lon:121.565,pref:'',country:'台湾',img:'img/scene-market.jpg'},
+];
+const ALBUMS=[
+ {id:1,name:'台湾旅行',desc:'夜市と電車の旅'},
+ {id:2,name:'春のおでかけ',desc:'カフェと桜'},
+];
+let POSTS=[
+ {id:1,nui:2,date:daysAgo(0),body:'今日は山の湖まで来たよ。風が気持ちいい〜 #おでかけ #湖',photos:['img/scene-lake.jpg'],place:'lake',album:null},
+ {id:2,nui:1,date:daysAgo(2),body:'森のカフェでいちごのケーキ🍰 ラテもかわいかった #カフェ #ぬい撮り',photos:['img/scene-cafe.jpg'],place:'cafe',album:2},
+ {id:3,nui:2,date:daysAgo(5),body:'さくら公園、お花見してきたよ🌸 来年も来ようね #お花見 #ぬい撮り',photos:['img/scene-sakura.jpg'],place:'sakura',album:2},
+ {id:4,nui:3,date:daysAgo(9),body:'港の水族館！お魚さんたちと目が合った気がする🐠 #水族館',photos:['img/scene-aqua.jpg'],place:'aqua',album:null},
+ {id:5,nui:2,date:daysAgo(14),body:'夜市まとめ！提灯きれいだったし、電車の窓からの景色も最高だった #台湾旅行 #夜市',photos:['img/scene-market.jpg','img/scene-train.jpg','img/scene-cafe.jpg','img/scene-sakura.jpg','img/scene-lake.jpg'],place:'market',album:1},
+ {id:6,nui:1,date:daysAgo(14),body:'電車に乗っておでかけ。窓の外はずっと緑だったよ #電車 #台湾旅行',photos:['img/scene-train.jpg'],place:'market',album:1},
+ {id:7,nui:1,date:yearsAgoMD(1),body:'去年の今日もカフェにいたみたい☕ #カフェ',photos:['img/scene-cafe.jpg'],place:'cafe',album:null},
+];
+const nui=id=>NUIS.find(n=>n.id===id), place=k=>PLACES.find(p=>p.key===k), album=id=>ALBUMS.find(a=>a.id===id);
+const tagsOf=p=>[...p.body.matchAll(/#([^\s#]+)/g)].map(m=>m[1]);
+const bodyHtml=b=>b.replace(/#([^\s#]+)/g,'<a href="#" data-tag="$1">#$1</a>');
+
+let view='tl', calCursor=new Date(now.getFullYear(),now.getMonth(),1), mainMap=null, miniMap=null;
+function postCard(p){
+ const n=nui(p.nui), show=p.photos.slice(0,4), extra=p.photos.length-4, pl=p.place?place(p.place):null, al=p.album?album(p.album):null;
+ return `<div class="card"><div class="post"><img class="avatar" src="${n.icon}" data-nui="${n.id}" alt="">
+ <div class="post-main"><div class="post-head"><b data-nui="${n.id}">${n.name}</b> <span class="handle">@${n.handle}</span> <span class="post-date">・${dstr(p.date)}</span></div>
+ <div class="post-body">${bodyHtml(p.body)}</div>
+ ${p.photos.length?`<div class="photo-grid n${Math.min(p.photos.length,4)}">${show.map((f,i)=>`<button class="photo-cell" data-viewer="${p.id}:${i}"><img src="${f}" alt="" loading="lazy">${extra>0&&i===3?`<span class="more">+${extra}</span>`:''}</button>`).join('')}</div>
+ <div class="meta">🖼️ ${p.photos.length}枚（タップで大きく見られます）</div>`:''}
+ <div class="meta">${pl?`<span>📍 ${pl.name}</span>`:''}${al?`<span>📚 ${al.name}</span>`:''}<span>📷 撮影日: ${dstr(p.date)}</span></div>
+ </div></div></div>`;
+}
+function renderTL(){
+ const strip=NUIS.map(n=>`<div class="one" data-nui="${n.id}"><img src="${n.icon}" alt=""><div class="nm">${n.name}</div></div>`).join('');
+ $('#app').innerHTML=`<div class="card"><h3>🧸 この子達が投稿しています</h3><div class="nui-strip">${strip}</div></div>`
+  +[...POSTS].sort((a,b)=>b.id-a.id).map(postCard).join('');
+ bindCommon();
+}
+function renderAlbums(){
+ $('#app').innerHTML=`<div class="card"><h3>📚 アルバム</h3>`+ALBUMS.map(a=>{
+  const ps=POSTS.filter(p=>p.album===a.id);
+  return `<div class="album-row" data-album="${a.id}"><img src="${ps[0]?ps[0].photos[0]:''}" alt=""><div><b>${a.name}</b><div class="meta">${a.desc} ・ ${ps.length}ポスト</div></div></div>`;}).join('')+`</div>`;
+ document.querySelectorAll('[data-album]').forEach(el=>el.onclick=()=>renderAlbum(+el.dataset.album));
+}
+function renderAlbum(id){
+ const a=album(id), ps=POSTS.filter(p=>p.album===id).sort((x,y)=>x.date-y.date);
+ $('#app').innerHTML=`<span class="backlink" id="back">← アルバム一覧</span><div class="card"><h3>📚 ${a.name}</h3><p class="meta">${a.desc} ・ ${ps.length}ポスト</p></div>`+ps.map(postCard).join('');
+ $('#back').onclick=renderAlbums; bindCommon();
+}
+function renderCalendar(){
+ const y=calCursor.getFullYear(), m=calCursor.getMonth();
+ const first=new Date(y,m,1), startDay=first.getDay(), last=new Date(y,m+1,0).getDate(), prevLast=new Date(y,m,0).getDate();
+ const byDay={}; POSTS.forEach(p=>{const k=dstr(p.date); (byDay[k]=byDay[k]||[]).push(p);});
+ let cells='';
+ for(let i=0;i<42;i++){
+  const dnum=i-startDay+1; let date,dim=false;
+  if(dnum<1){date=new Date(y,m-1,prevLast+dnum); dim=true;} else if(dnum>last){date=new Date(y,m+1,dnum-last); dim=true;} else date=new Date(y,m,dnum);
+  const ps=byDay[dstr(date)]||[];
+  cells+=`<td class="${dim?'dim':''}"><a class="cell" ${ps.length?`data-day="${dstr(date)}"`:''}><div class="dnum">${date.getDate()}</div>${ps.length?`<img src="${ps[0].photos[0]}" alt="">${ps.length>1?`<span class="cnt">${ps.length}</span>`:''}`:''}</a></td>`;
+  if(i%7===6&&i<41) cells+='</tr><tr>';
+ }
+ const otd=POSTS.filter(p=>p.date.getMonth()===now.getMonth()&&p.date.getDate()===now.getDate()&&p.date.getFullYear()<now.getFullYear());
+ $('#app').innerHTML=`<div class="card"><div class="cal-nav"><button id="cprev">‹ 前月</button><b>${y}年${m+1}月</b><button id="cnext">次月 ›</button></div>
+ <table class="cal"><tr><th>日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th>土</th></tr><tr>${cells}</tr></table></div>
+ ${otd.length?`<div class="card"><h3>🕰️ 過去の今日</h3><p class="meta">${otd[0].date.getFullYear()}年の今日のポスト</p></div>`+otd.map(postCard).join(''):''}
+ <div id="daybox"></div>`;
+ $('#cprev').onclick=()=>{calCursor=new Date(y,m-1,1); renderCalendar();};
+ $('#cnext').onclick=()=>{calCursor=new Date(y,m+1,1); renderCalendar();};
+ document.querySelectorAll('[data-day]').forEach(el=>el.onclick=()=>{
+  const ps=POSTS.filter(p=>dstr(p.date)===el.dataset.day);
+  $('#daybox').innerHTML=`<div class="card"><h3>📅 ${el.dataset.day}（${ps.length}ポスト）</h3></div>`+ps.map(postCard).join(''); bindCommon();});
+ bindCommon();
+}
+function pinIcon(p,count){
+ return L.divIcon({className:'',html:`<div class="pin-wrap"><img class="pin" src="${p.img}" width="46" height="46"><span class="pin-cnt">${count}</span></div>`,iconSize:[46,46],iconAnchor:[23,23]});
+}
+function renderMap(){
+ const prefs=new Set(PLACES.filter(p=>p.pref).map(p=>p.pref)), countries=new Set(PLACES.map(p=>p.country));
+ $('#app').innerHTML=`<div id="map"></div>
+ <div class="card" style="margin-top:12px"><h3>🗾 制覇カウント</h3><div class="conquest"><div>場所<b>${PLACES.length}</b></div><div>都道府県<b>${prefs.size}/47</b></div><div>国<b>${countries.size}</b></div></div></div>
+ <div class="card"><h3>📍 場所一覧</h3>${PLACES.map(p=>{const c=POSTS.filter(x=>x.place===p.key).length;return `<div class="place-row" data-place="${p.key}"><img src="${p.img}" alt=""><div><b>${p.name}</b><div class="meta">${p.country}${p.pref?' ・ '+p.pref:''} ・ ${c}ポスト</div></div></div>`;}).join('')}</div>
+ <div id="placebox"></div>`;
+ if(mainMap){mainMap.remove();}
+ mainMap=L.map('map').setView([35.5,137.5],5);
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap contributors'}).addTo(mainMap);
+ PLACES.forEach(p=>{const c=POSTS.filter(x=>x.place===p.key).length; L.marker([p.lat,p.lon],{icon:pinIcon(p,c)}).addTo(mainMap).on('click',()=>showPlace(p.key));});
+ document.querySelectorAll('[data-place]').forEach(el=>el.onclick=()=>showPlace(el.dataset.place));
+}
+function showPlace(key){
+ const p=place(key), ps=POSTS.filter(x=>x.place===key).sort((a,b)=>a.date-b.date);
+ $('#placebox').innerHTML=`<div class="card"><h3>📍 ${p.name}</h3><p class="meta">${p.country}${p.pref?' ・ '+p.pref:''} ・ ${ps.length}ポスト</p></div>`+ps.map(postCard).join('');
+ bindCommon(); $('#placebox').scrollIntoView({behavior:'smooth'});
+}
+function renderSearch(q='',tag=''){
+ const allTags={}; POSTS.forEach(p=>tagsOf(p).forEach(t=>allTags[t]=(allTags[t]||0)+1));
+ let ps=[...POSTS].sort((a,b)=>b.date-a.date);
+ if(tag) ps=ps.filter(p=>tagsOf(p).includes(tag));
+ if(q) ps=ps.filter(p=>p.body.includes(q)||nui(p.nui).name.includes(q));
+ $('#app').innerHTML=`<div class="card"><h3>🔍 検索</h3>
+ <div class="nui-strip" style="margin-bottom:10px">${NUIS.map(n=>`<div class="one" data-nui="${n.id}"><img src="${n.icon}" alt=""><div class="nm">${n.name}</div></div>`).join('')}</div>
+ <input type="text" id="q" placeholder="キーワードで検索" value="${q.replace(/"/g,'&quot;')}">
+ <div style="margin-top:10px">${Object.entries(allTags).map(([t,c])=>`<span class="tagchip" data-tag="${t}">#${t} (${c})</span>`).join('')}</div></div>
+ <div class="card"><h3>検索結果 ${ps.length}件（撮影日順）</h3></div>`+(ps.length?ps.map(postCard).join(''):`<div class="card">見つかりませんでした。条件を減らして試してください。</div>`);
+ $('#q').addEventListener('change',e=>renderSearch(e.target.value,''));
+ document.querySelectorAll('[data-tag]').forEach(el=>el.onclick=()=>renderSearch('',el.dataset.tag));
+ bindCommon();
+}
+function renderNui(id){
+ const n=nui(id), ps=POSTS.filter(p=>p.nui===id), myPlaces=PLACES.filter(pl=>ps.some(p=>p.place===pl.key));
+ $('#app').innerHTML=`<span class="backlink" id="back">← もどる</span>
+ <div class="card"><div class="post"><img class="avatar" style="width:64px;height:64px" src="${n.icon}" alt=""><div class="post-main"><div class="post-head" style="font-size:16px"><b>${n.name}</b></div><div class="handle">@${n.handle}</div><div style="font-size:14px;margin-top:4px">${n.intro}</div>
+ <div class="meta"><span>ポスト ${ps.length}</span><span>写真 ${ps.reduce((s,p)=>s+p.photos.length,0)}枚</span><span>場所 ${myPlaces.length}</span></div></div></div></div>
+ <div class="card"><h3>🗺️ ${n.name}のミニマップ</h3><div id="minimap"></div></div>
+ <div class="card"><h3>📷 写真</h3><div class="grid-photos">${ps.flatMap(p=>p.photos.map((f,i)=>`<img src="${f}" data-viewer="${p.id}:${i}" alt="">`)).join('')}</div></div>`
+ +ps.sort((a,b)=>b.date-a.date).map(postCard).join('');
+ $('#back').onclick=()=>go(view==='nui'?'tl':view);
+ if(miniMap){miniMap.remove();}
+ miniMap=L.map('minimap',{scrollWheelZoom:false});
+ L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(miniMap);
+ const pts=myPlaces.map(pl=>{const c=ps.filter(p=>p.place===pl.key).length; L.marker([pl.lat,pl.lon],{icon:pinIcon(pl,c)}).addTo(miniMap); return [pl.lat,pl.lon];});
+ if(pts.length) miniMap.fitBounds(pts,{padding:[30,30]}); else miniMap.setView([35.5,138],5);
+ bindCommon();
+}
+function bindCommon(){
+ document.querySelectorAll('[data-nui]').forEach(el=>el.onclick=()=>renderNui(+el.dataset.nui));
+ document.querySelectorAll('[data-viewer]').forEach(el=>el.onclick=()=>{const [pid,idx]=el.dataset.viewer.split(':').map(Number); openViewer(pid,idx);});
+ document.querySelectorAll('[data-tag]').forEach(el=>el.onclick=e=>{e.preventDefault(); renderSearch('',el.dataset.tag); setNav('search');});
+}
+/* viewer */
+let vPhotos=[],vIdx=0;
+function openViewer(pid,idx){const p=POSTS.find(x=>x.id===pid); if(!p) return; vPhotos=p.photos; vIdx=idx; showV(); $('#viewer').classList.add('open');}
+function showV(){$('#vimg').src=vPhotos[vIdx]; $('#vcnt').textContent=(vIdx+1)+' / '+vPhotos.length;}
+$('#vclose').onclick=()=>$('#viewer').classList.remove('open');
+$('#vprev').onclick=()=>{vIdx=(vIdx-1+vPhotos.length)%vPhotos.length; showV();};
+$('#vnext').onclick=()=>{vIdx=(vIdx+1)%vPhotos.length; showV();};
+let tx=null;
+$('#vimgwrap').addEventListener('touchstart',e=>tx=e.touches[0].clientX,{passive:true});
+$('#vimgwrap').addEventListener('touchend',e=>{if(tx===null)return; const dx=e.changedTouches[0].clientX-tx; if(Math.abs(dx)>40){dx<0?$('#vnext').click():$('#vprev').click();} tx=null;},{passive:true});
+document.addEventListener('keydown',e=>{if(!$('#viewer').classList.contains('open'))return; if(e.key==='ArrowRight')$('#vnext').click(); if(e.key==='ArrowLeft')$('#vprev').click(); if(e.key==='Escape')$('#vclose').click();});
+/* nav */
+const TABS=[['tl','🏠','TL'],['albums','📚','アルバム'],['calendar','📅','カレンダー'],['map','🗺️','マップ'],['search','🔍','検索']];
+$('#footnav').innerHTML=TABS.map(([k,ic,lb])=>`<button data-tab="${k}"><span class="ic">${ic}</span>${lb}</button>`).join('');
+function setNav(k){document.querySelectorAll('#footnav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===k));}
+function go(k){view=k; setNav(k); ({tl:renderTL,albums:renderAlbums,calendar:renderCalendar,map:renderMap,search:()=>renderSearch()})[k]();}
+document.querySelectorAll('#footnav button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+/* compose */
+$('#picknui').innerHTML=NUIS.map((n,i)=>`<label><input type="radio" name="cnui" value="${n.id}" ${i===0?'checked':''}><img src="${n.icon}" alt=""><div>${n.name}</div></label>`).join('');
+const SCENES=['img/scene-cafe.jpg','img/scene-sakura.jpg','img/scene-aqua.jpg','img/scene-train.jpg','img/scene-market.jpg','img/scene-lake.jpg'];
+$('#pickphoto').innerHTML=SCENES.map((f,i)=>`<label><input type="radio" name="cphoto" value="${f}" ${i===0?'checked':''}><img src="${f}" alt=""></label>`).join('');
+$('#fab').onclick=()=>$('#sheet').classList.add('open');
+$('#ccancel').onclick=()=>$('#sheet').classList.remove('open');
+$('#cpost').onclick=()=>{
+ const nid=+document.querySelector('input[name=cnui]:checked').value;
+ const photo=document.querySelector('input[name=cphoto]:checked').value;
+ const text=$('#ctext').value.trim()||'おでかけしてきたよ！';
+ POSTS.push({id:Math.max(...POSTS.map(p=>p.id))+1,nui:nid,date:new Date(),body:text,photos:[photo],place:null,album:null});
+ $('#sheet').classList.remove('open'); $('#ctext').value=''; go('tl');
+ const t=$('#toast'); t.textContent='投稿しました（デモなので保存されません）'; t.style.display='block'; setTimeout(()=>t.style.display='none',2600);
+};
+go('tl');
+</script>
+</body>
+</html>
