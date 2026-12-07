@@ -10,7 +10,7 @@ $nui = nui_of($p['nui_id'] ? (int)$p['nui_id'] : null, $nuis);
 $album = album_of($p['album_id'] ? (int)$p['album_id'] : null, $albums);
 $photos = post_photos($id); $cover = cover_of($photos);
 $shareUrl = base_url() . '/post.php?id=' . $id;
-$og = ['title'=>($nui['name'] . 'のポスト'), 'desc'=>mb_substr($p['body'],0,120), 'image'=>$cover ? base_url() . '/uploads/' . $cover['display_file'] : ''];
+$og = ['title'=>($nui['name'] . 'のポスト'), 'desc'=>mb_substr($p['body'],0,120), 'image'=>$cover ? base_url() . '/' . photo_url($cover, 'd', $p['visibility']==='private') : ''];
 page_head('ポスト詳細','tl',$og);
 post_card($p, $nuis, $albums, $admin);
 ?>
@@ -18,7 +18,7 @@ post_card($p, $nuis, $albums, $admin);
 <div class="card"><h3>🛠️ 管理用フィルムストリップ（あなたにだけ見えています）</h3>
 <div class="filmstrip">
 <?php foreach($photos as $i => $ph): ?>
-<div class="film-item"><button type="button" class="viewer-open" data-group="post-<?=$id?>" data-index="<?=$i?>"><img src="uploads/<?=h($ph['thumb_file'])?>" alt="" loading="lazy"></button>
+<div class="film-item"><button type="button" class="viewer-open" data-group="post-<?=$id?>" data-index="<?=$i?>"><img src="<?=h(photo_url($ph, 't', $p['visibility']==='private'))?>" alt="" loading="lazy"></button>
 <div class="film-meta"><?php if(!empty($ph['is_cover'])) echo '⭐カバー<br>'; ?><a href="original.php?photo=<?=(int)$ph['id']?>">原画DL</a></div></div>
 <?php endforeach; ?></div>
 <p class="meta">カバーの変更や写真の削除は、このポストの「編集」からできます。</p></div>

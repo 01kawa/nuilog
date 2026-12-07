@@ -11,7 +11,7 @@ $sql .= " ORDER BY shoot_date ASC, shoot_time ASC, id ASC";
 $st=db()->prepare($sql); $st->execute([$id]); $posts=$st->fetchAll(PDO::FETCH_ASSOC);
 $shareUrl = base_url() . '/album.php?id=' . $id;
 $cov = $posts ? cover_of(post_photos((int)$posts[0]['id'])) : null;
-$og = ['title'=>'アルバム：'.$album['name'], 'desc'=>$album['description'], 'image'=>$cov ? base_url() . '/uploads/' . $cov['display_file'] : ''];
+$og = ['title'=>'アルバム：'.$album['name'], 'desc'=>$album['description'], 'image'=>$cov ? base_url() . '/' . photo_url($cov, 'd', $posts[0]['visibility']==='private') : ''];
 page_head('アルバム：'.$album['name'],'album',$og);
 ?>
 <div class="card"><h3>📚 <?=h($album['name'])?></h3>

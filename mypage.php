@@ -21,17 +21,21 @@ if ($admin && $_SERVER['REQUEST_METHOD']==='POST') {
             if ($nid) { db()->prepare("UPDATE nuis SET name=?,color=?,intro=?,handle=? WHERE id=?")->execute([$name,$color,$intro,$handle,$nid]); }
             else { db()->prepare("INSERT INTO nuis(name,color,intro,handle,sort) VALUES(?,?,?,?,99)")->execute([$name,$color,$intro,$handle]); $nid=(int)db()->lastInsertId(); }
             // アイコン画像（正方形に切り抜いて400px JPEGで保存）
+            // [修正] 変換できない画像はそのまま公開せず、アイコンにしない（位置情報などが残るのを防ぐ）
+            // [修正] 変更のたびに新しいファイル名にして、ホーム画面アイコンも作り直されるようにする
+            $iconErr = '';
             if (!empty($_FILES['nui_icon']) && $_FILES['nui_icon']['error'] === UPLOAD_ERR_OK) {
-                $file = 'nui_' . $nid . '.jpg';
-                if (!make_derivative($_FILES['nui_icon']['tmp_name'], __DIR__ . '/uploads/' . $file, 400, 88)) {
-                    $ext = strtolower(pathinfo($_FILES['nui_icon']['name'], PATHINFO_EXTENSION));
-                    if (in_array($ext,['jpg','jpeg','png','gif','webp'],true)) { $file = 'nui_' . $nid . '.' . $ext; copy($_FILES['nui_icon']['tmp_name'], __DIR__ . '/uploads/' . $file); }
-                    else $file = '';
+                $file = 'nui_' . $nid . '_' . bin2hex(random_bytes(4)) . '.jpg';
+                if (make_derivative($_FILES['nui_icon']['tmp_name'], __DIR__ . '/uploads/' . $file, 400, 88)) {
+                    $st = db()->prepare("SELECT icon FROM nuis WHERE id=?"); $st->execute([$nid]); $oldIcon = basename((string)$st->fetchColumn());
+                    db()->prepare("UPDATE nuis SET icon=? WHERE id=?")->execute([$file,$nid]);
+                    if ($oldIcon !== '' && $oldIcon !== $file && is_file(__DIR__ . '/uploads/' . $oldIcon)) @unlink(__DIR__ . '/uploads/' . $oldIcon);
+                } else {
+                    $iconErr = 'アイコン画像を変換できなかったので、アイコンは変更していません（JPEGかPNGで試してください）';
                 }
-                if ($file !== '') db()->prepare("UPDATE nuis SET icon=? WHERE id=?")->execute([$file,$nid]);
             }
             if (!empty($_POST['nui_appicon'])) set_setting('appicon_nui_id', (string)$nid);
-            header('Location: mypage.php?msg='.urlencode('ぬいを保存しました')); exit;
+            header('Location: mypage.php?msg='.urlencode('ぬいを保存しました' . ($iconErr !== '' ? ' / ' . $iconErr : ''))); exit;
         } elseif ($name === '') { $err='ぬいの名前を入れてください。'; }
     } elseif ($action === 'nui_delete') {
         $nid = (int)($_POST['nui_id'] ?? 0);

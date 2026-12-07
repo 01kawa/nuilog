@@ -47,7 +47,7 @@ $mst->execute([$nid]); $mposts = $mst->fetchAll(PDO::FETCH_ASSOC);
 $mplaces = [];
 foreach ($mposts as $p) {
     $k = $p['place_key'];
-    if (!isset($mplaces[$k])) { $cov = cover_of(post_photos((int)$p['id'])); $mplaces[$k] = ['key'=>$k,'name'=>$p['area_name'],'lat'=>(float)$p['lat'],'lng'=>(float)$p['lng'],'cover'=>$cov ? $cov['thumb_file'] : '','posts'=>[]]; }
+    if (!isset($mplaces[$k])) { $cov = cover_of(post_photos((int)$p['id'])); $mplaces[$k] = ['key'=>$k,'name'=>$p['area_name'],'lat'=>(float)$p['lat'],'lng'=>(float)$p['lng'],'cover'=>$cov ? photo_url($cov, 't', $p['visibility']==='private') : '','posts'=>[]]; }
     $mplaces[$k]['posts'][] = ['id'=>(int)$p['id'],'date'=>$p['shoot_date'],'body'=>mb_substr($p['body'],0,40)];
 }
 $mplaces = array_values($mplaces);
@@ -60,13 +60,13 @@ $mplaces = array_values($mplaces);
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const mplaces = <?=json_encode($mplaces, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)?>;
+const mplaces = <?=json_encode($mplaces, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|JSON_HEX_AMP)?>;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mmap = L.map('mini-map').setView([36.2,138.25], 5);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(mmap);
 const mbounds=[];
 mplaces.forEach(pl=>{
-  const html = '<div class="thumb-pin">' + (pl.cover ? '<img src="uploads/'+pl.cover+'">' : '<span>🧸</span>') + (pl.posts.length>1 ? '<em>'+pl.posts.length+'</em>' : '') + '</div>';
+  const html = '<div class="thumb-pin">' + (pl.cover ? '<img src="'+esc(pl.cover)+'">' : '<span>🧸</span>') + (pl.posts.length>1 ? '<em>'+pl.posts.length+'</em>' : '') + '</div>';
   const icon = L.divIcon({className:'', html, iconSize:[46,46], iconAnchor:[23,23]});
   const m = L.marker([pl.lat, pl.lng], {icon}).addTo(mmap);
   m.on('click', ()=>{
@@ -87,11 +87,11 @@ if (mbounds.length) mmap.fitBounds(mbounds, {maxZoom:12, padding:[30,30]});
 </div>
 <?php
 if ($view === 'photos') {
-    $st = db()->prepare("SELECT ph.*, p.id AS post_id FROM photos ph JOIN posts p ON p.id=ph.post_id WHERE p.nui_id=?" . ($admin ? '' : " AND p.visibility='public'") . " ORDER BY p.shoot_date DESC, ph.id DESC LIMIT 300");
+    $st = db()->prepare("SELECT ph.*, p.id AS post_id, p.visibility AS post_vis FROM photos ph JOIN posts p ON p.id=ph.post_id WHERE p.nui_id=?" . ($admin ? '' : " AND p.visibility='public'") . " ORDER BY p.shoot_date DESC, ph.id DESC LIMIT 300");
     $st->execute([$nid]); $photos = $st->fetchAll(PDO::FETCH_ASSOC);
     if (!$photos) echo '<div class="card"><p class="memo">まだ写真がありません。</p></div>';
     echo '<div class="thumb-grid">';
-    foreach ($photos as $ph) echo '<a href="post.php?id=' . (int)$ph['post_id'] . '"><img src="uploads/' . h($ph['thumb_file']) . '" alt="" loading="lazy"></a>';
+    foreach ($photos as $ph) echo '<a href="post.php?id=' . (int)$ph['post_id'] . '"><img src="' . h(photo_url($ph, 't', $ph['post_vis']==='private')) . '" alt="" loading="lazy"></a>';
     echo '</div>';
 } else {
     $st = db()->prepare("SELECT * FROM posts WHERE nui_id=?" . $vis . " ORDER BY created_at DESC, id DESC LIMIT 100");

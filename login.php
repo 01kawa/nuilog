@@ -2,13 +2,24 @@
 require __DIR__.'/lib.php'; db();
 if (!setting('admin_hash')) { header('Location: setup.php'); exit; }
 $err='';
+$wait = login_wait_seconds();
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     csrf_check();
-    if (password_verify($_POST['password'] ?? '', setting('admin_hash'))) {
+    $pw = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+    if ($wait > 0) {
+        // [修正] 失敗が続いたら一定時間ロック（総当たり対策）
+        $err = 'ログインに何度も失敗したため、一時的にロックしています。約' . (int)ceil($wait / 60) . '分後にもう一度お試しください。';
+    } elseif (password_verify($pw, (string)setting('admin_hash'))) {
+        login_succeeded();
         session_regenerate_id(true); $_SESSION['admin']=true;
-        $next = $_POST['next'] ?? 'index.php'; if (!preg_match('#^[a-z0-9_\.\?=&%/-]+$#i',$next)) $next='index.php';
+        $next = (string)($_POST['next'] ?? 'index.php');
+        // [修正] 「//別サイト」のような外部への飛ばし先を拒否
+        if (!preg_match('#^[a-z0-9_\.\?=&%/-]+$#i',$next) || str_starts_with($next, '//')) $next='index.php';
         header('Location: '.$next); exit;
-    } $err='パスワードが違います。';
+    } else {
+        login_failed(); sleep(1);
+        $err='パスワードが違います。';
+    }
 }
 page_head('ログイン');
 ?>

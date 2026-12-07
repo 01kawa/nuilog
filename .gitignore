@@ -3,3 +3,5 @@ data/app.sqlite
 data/originals/
 uploads/*
 !uploads/.gitkeep
+!uploads/.htaccess
+!uploads/index.html

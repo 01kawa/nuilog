@@ -13,7 +13,7 @@ foreach ($posts as $p) {
     if (!isset($places[$k])) {
         $cov = cover_of(post_photos((int)$p['id']));
         $places[$k] = ['key'=>$k,'name'=>$p['area_name'],'lat'=>(float)$p['lat'],'lng'=>(float)$p['lng'],
-            'count'=>0,'cover'=>$cov ? $cov['thumb_file'] : '', 'nui'=>nui_of($p['nui_id'] ? (int)$p['nui_id'] : null, $nuis),
+            'count'=>0,'cover'=>$cov ? photo_url($cov, 't', $p['visibility']==='private') : '', 'nui'=>nui_of($p['nui_id'] ? (int)$p['nui_id'] : null, $nuis),
             'latest'=>$p['shoot_date'],'rep_id'=>(int)$p['id']];
     }
     $places[$k]['count']++;
@@ -52,7 +52,7 @@ foreach ($places as $pl) {
 <?php if(!$places) echo '<div class="card"><p class="memo">まだピンがありません。投稿時にエリア候補を選ぶ（緯度経度が入る）と、ここに場所ピンが立ちます。</p></div>'; ?>
 <?php foreach($places as $pl): ?>
 <a class="place-row" href="place.php?key=<?=urlencode($pl['key'])?>">
-<?php if($pl['cover']) echo '<img src="uploads/'.h($pl['cover']).'" alt="">'; ?>
+<?php if($pl['cover']) echo '<img src="'.h($pl['cover']).'" alt="">'; ?>
 <span class="place-row-main"><b><?=h($pl['name'] !== '' ? $pl['name'] : '（場所名なし）')?></b><br>
 <span class="meta">ポスト <?=$pl['count']?>件 ・ 最新の撮影 <?=h($pl['latest'])?></span></span>
 <span class="count-pill"><?=$pl['count']?></span></a>
@@ -60,17 +60,18 @@ foreach ($places as $pl) {
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-const places = <?=json_encode($places, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)?>;
+const places = <?=json_encode($places, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_HEX_TAG|JSON_HEX_AMP)?>;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const map = L.map('map').setView([36.2,138.25], 5);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap contributors'}).addTo(map);
 const bounds=[];
 places.forEach(pl=>{
-  const html = '<div class="thumb-pin">' + (pl.cover ? '<img src="uploads/'+pl.cover+'">' : '<span>🧸</span>') + (pl.count>1 ? '<em>'+pl.count+'</em>' : '') + '</div>';
+  const html = '<div class="thumb-pin">' + (pl.cover ? '<img src="'+esc(pl.cover)+'">' : '<span>🧸</span>') + (pl.count>1 ? '<em>'+pl.count+'</em>' : '') + '</div>';
   const icon = L.divIcon({className:'', html, iconSize:[46,46], iconAnchor:[23,23]});
   const m = L.marker([pl.lat, pl.lng], {icon}).addTo(map);
   m.on('click', ()=>{
     const spot = document.getElementById('spot'); spot.style.display='block';
-    spot.innerHTML = '<h3 style="margin:4px 0">📍 ' + pl.name + '</h3><p class="memo">この場所のポスト ' + pl.count + '件（最新の撮影 ' + pl.latest + '）</p>'
+    spot.innerHTML = '<h3 style="margin:4px 0">📍 ' + esc(pl.name) + '</h3><p class="memo">この場所のポスト ' + pl.count + '件（最新の撮影 ' + esc(pl.latest) + '）</p>'
       + '<p><a class="btn small" href="place.php?key=' + encodeURIComponent(pl.key) + '">この場所のポストを全部見る</a> '
       + '<a class="btn sub small" target="_blank" href="https://www.google.com/maps/search/?api=1&query=' + pl.lat + ',' + pl.lng + '">経路を開く</a></p>';
     spot.scrollIntoView({behavior:'smooth', block:'nearest'});

@@ -5,27 +5,32 @@ $id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 $post = null;
 if ($id) { $st=db()->prepare("SELECT * FROM posts WHERE id=?"); $st->execute([$id]); $post=$st->fetch(PDO::FETCH_ASSOC); if(!$post){http_response_code(404); exit('見つかりません');} }
 $err='';
-// 写真の個別操作（編集時）: カバー指定 / 削除
-if ($id && isset($_GET['photo_op'], $_GET['photo'])) {
-    $phId = (int)$_GET['photo'];
-    $st=db()->prepare("SELECT * FROM photos WHERE id=? AND post_id=?"); $st->execute([$phId,$id]); $ph=$st->fetch(PDO::FETCH_ASSOC);
-    if ($ph) {
-        if ($_GET['photo_op']==='cover') {
-            db()->prepare("UPDATE photos SET is_cover=0 WHERE post_id=?")->execute([$id]);
-            db()->prepare("UPDATE photos SET is_cover=1 WHERE id=?")->execute([$phId]);
-        } elseif ($_GET['photo_op']==='del') {
-            delete_photo_files($ph);
-            db()->prepare("DELETE FROM photos WHERE id=?")->execute([$phId]);
-            $rest = post_photos($id);
-            if ($rest && !cover_of(array_merge($rest, [])) ) { /* cover_ofは先頭を返すので下で担保 */ }
-            $hasCover = (int)db()->query("SELECT COUNT(*) FROM photos WHERE post_id=".$id." AND is_cover=1")->fetchColumn();
-            if ($rest && $hasCover===0) db()->prepare("UPDATE photos SET is_cover=1 WHERE id=?")->execute([(int)$rest[0]['id']]);
-        }
-    }
-    header('Location: compose.php?id='.$id.'&msg='.urlencode('写真を更新しました')); exit;
+// [修正] 写真の合計がサーバーの上限(post_max_size)を超えると、送った内容が丸ごと捨てられて分かりにくいエラーになるので、先に案内する
+if ($_SERVER['REQUEST_METHOD']==='POST' && empty($_POST) && (int)($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
+    $back = 'compose.php' . ($id ? '?id=' . $id . '&' : '?');
+    header('Location: ' . $back . 'msg=' . urlencode('写真の合計サイズがサーバーの上限（' . ini_get('post_max_size') . '）を超えたため、投稿できませんでした。枚数を減らして、何回かに分けて追加してください。')); exit;
 }
 if ($_SERVER['REQUEST_METHOD']==='POST') {
     csrf_check();
+    // [修正] 写真の個別操作（カバー指定 / 削除）はPOST＋CSRFトークン必須にした（以前はリンクを踏むだけで実行できた）
+    if ($id && isset($_POST['photo_op'])) {
+        [$op, $phId] = array_pad(explode(':', (string)$_POST['photo_op'], 2), 2, '0');
+        $phId = (int)$phId;
+        $st=db()->prepare("SELECT * FROM photos WHERE id=? AND post_id=?"); $st->execute([$phId,$id]); $ph=$st->fetch(PDO::FETCH_ASSOC);
+        if ($ph) {
+            if ($op==='cover') {
+                db()->prepare("UPDATE photos SET is_cover=0 WHERE post_id=?")->execute([$id]);
+                db()->prepare("UPDATE photos SET is_cover=1 WHERE id=?")->execute([$phId]);
+            } elseif ($op==='del') {
+                delete_photo_files($ph);
+                db()->prepare("DELETE FROM photos WHERE id=?")->execute([$phId]);
+                $rest = post_photos($id);
+                $hasCover = (int)db()->query("SELECT COUNT(*) FROM photos WHERE post_id=".$id." AND is_cover=1")->fetchColumn();
+                if ($rest && $hasCover===0) db()->prepare("UPDATE photos SET is_cover=1 WHERE id=?")->execute([(int)$rest[0]['id']]);
+            }
+        }
+        header('Location: compose.php?id='.$id.'&msg='.urlencode('写真を更新しました')); exit;
+    }
     if (isset($_POST['delete_post']) && $id) {
         foreach (post_photos($id) as $ph) delete_photo_files($ph);
         db()->prepare("DELETE FROM posts WHERE id=?")->execute([$id]);
@@ -64,13 +69,14 @@ if ($_SERVER['REQUEST_METHOD']==='POST') {
             $postId = (int)db()->lastInsertId();
         }
         sync_tags($postId, $body);
+        relocate_post_photos($postId, $vis === 'private'); // [修正] 公開/非公開の切り替えに合わせて写真の置き場所も移す
         // 写真アップロード（複数・あとから追加も同じ経路）
         $upErr = [];
         if (!empty($_FILES['photos']) && is_array($_FILES['photos']['name'])) {
             foreach ($_FILES['photos']['name'] as $i => $name) {
                 if (($name ?? '') === '' || ($_FILES['photos']['error'][$i] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) continue;
                 if ($_FILES['photos']['error'][$i] !== UPLOAD_ERR_OK) { $upErr[] = $name . '（アップロードエラー）'; continue; }
-                if (save_uploaded_photo($postId, $_FILES['photos']['tmp_name'][$i], $name) === null) $upErr[] = $name . '（対応形式でないため保存できませんでした）';
+                if (save_uploaded_photo($postId, $_FILES['photos']['tmp_name'][$i], $name, $vis === 'private') === null) $upErr[] = $name . '（この形式は表示用に変換できないため保存しませんでした。JPEGで上げてください）';
             }
         }
         $msg = $id ? '更新しました' : 'ポストしました！';
@@ -97,18 +103,18 @@ page_head($id?'ポストを編集':'ポストする','tl');
 <textarea name="body" placeholder="今日は桜と一緒に… #お花見 #ぬい撮り"><?=h($v['body'])?></textarea>
 <label>写真（複数OK・あとから編集で追加できます。1枚目が自動でカバー写真になります）</label>
 <input type="file" name="photos[]" accept="image/*,.heic,.heif" multiple>
-<p class="meta">原画はそのまま非公開フォルダに保存し、表示用（長辺2048px）とサムネイルを別に作ります。HEICは表示用に変換できない場合があります（原画は残ります）。</p>
+<p class="meta">原画はそのまま非公開フォルダに保存し、表示用（長辺2048px）とサムネイルを別に作ります。サーバーが変換できない形式（HEICなど）は保存されません。iPhoneはカメラ設定を「互換性優先」にするとJPEGになります。</p>
 <?php if($photos): ?>
 <div class="photo-grid n<?=min(count($photos),4)?>">
 <?php foreach($photos as $ph): ?>
-<span class="photo-cell"><img src="uploads/<?=h($ph['thumb_file'])?>" alt="">
+<span class="photo-cell"><img src="<?=h(photo_url($ph, 't', ($post['visibility'] ?? '') === 'private'))?>" alt="">
 <?php if(!empty($ph['is_cover'])) echo '<em class="cover-badge">カバー</em>'; ?></span>
 <?php endforeach; ?></div>
 <div class="photo-ops">
 <?php foreach($photos as $ph): ?>
 <span class="tag">#<?=(int)$ph['id']?> <?= !empty($ph['is_cover'])?'（カバー）':'' ?>
-<a href="compose.php?id=<?=$id?>&photo_op=cover&photo=<?=(int)$ph['id']?>">カバーにする</a> /
-<a href="compose.php?id=<?=$id?>&photo_op=del&photo=<?=(int)$ph['id']?>" onclick="return confirm('この写真を削除しますか？原画も消えます')">削除</a></span>
+<button type="submit" class="link-btn" form="photo-op-form" name="photo_op" value="cover:<?=(int)$ph['id']?>">カバーにする</button> /
+<button type="submit" class="link-btn" form="photo-op-form" name="photo_op" value="del:<?=(int)$ph['id']?>" onclick="return confirm('この写真を削除しますか？原画も消えます')">削除</button></span>
 <?php endforeach; ?></div>
 <?php endif; ?>
 <div class="grid2">
@@ -135,5 +141,7 @@ page_head($id?'ポストを編集':'ポストする','tl');
 <option value="private" <?= $v['visibility']==='private'?'selected':'' ?>>非公開（自分だけ）</option></select>
 <p><button class="btn" type="submit"><?= $id?'更新する':'ポストする' ?></button>
 <?php if($id): ?><button class="btn danger" type="submit" name="delete_post" value="1" onclick="return confirm('このポストと写真を全部削除しますか？')">ポストを削除</button><?php endif; ?></p>
-</form></div>
+</form>
+<?php if($id): ?><form id="photo-op-form" method="post" action="compose.php?id=<?=$id?>"><input type="hidden" name="csrf" value="<?=h(csrf_token())?>"></form><?php endif; ?>
+</div>
 <?php page_foot('tl'); ?>

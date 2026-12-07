@@ -151,3 +151,5 @@ button.photo-cell{border:0;padding:0;width:100%;cursor:pointer;font:inherit;text
 .handle-input span{font-weight:800;color:#6b7280}
 .handle-input input{flex:1}
 @media(max-width:480px){.grid2{grid-template-columns:1fr}.album-grid{grid-template-columns:1fr 1fr}}
+/* [修正] 編集画面の「カバーにする／削除」をボタン化した分の見た目 */
+.link-btn{background:none;border:0;padding:0;margin:0;font:inherit;color:#e11d63;cursor:pointer}

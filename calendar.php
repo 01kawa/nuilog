@@ -36,11 +36,12 @@ page_head('カレンダー','cal');
 <div class="picker-grid">
 <?php if(!$picker) echo '<p class="memo">まだポストがありません。</p>'; ?>
 <?php foreach($picker as $row):
-    $st2 = db()->prepare("SELECT id FROM posts WHERE shoot_date LIKE ?" . $vis . " ORDER BY shoot_date LIMIT 1"); $st2->execute([$row['ym'].'-%']);
-    $firstPostId = (int)$st2->fetchColumn(); $cov = $firstPostId ? cover_of(post_photos($firstPostId)) : null;
+    $st2 = db()->prepare("SELECT id, visibility FROM posts WHERE shoot_date LIKE ?" . $vis . " ORDER BY shoot_date LIMIT 1"); $st2->execute([$row['ym'].'-%']);
+    $fp = $st2->fetch(PDO::FETCH_ASSOC); $cov = $fp ? cover_of(post_photos((int)$fp['id'])) : null;
+    $covPriv = $fp && $fp['visibility']==='private';
 ?>
 <a class="picker-tile <?= $row['ym']===$ym?'active':'' ?>" href="calendar.php?ym=<?=h($row['ym'])?>">
-<?php if($cov) echo '<img src="uploads/'.h($cov['thumb_file']).'" alt="">'; ?>
+<?php if($cov) echo '<img src="'.h(photo_url($cov, 't', $covPriv)).'" alt="">'; ?>
 <span><?=h(date('Y年n月', strtotime($row['ym'].'-01')))?><br><small><?= (int)$row['c'] ?>ポスト</small></span></a>
 <?php endforeach; ?></div>
 <p class="meta">投稿が無い月は表示されません。数年前のポストも、撮影日でここに並びます。</p>
@@ -59,7 +60,7 @@ for ($d=1; $d<=$daysInMonth; $d++) {
     if ($posts) {
         $cov = cover_of(post_photos((int)$posts[0]['id']));
         echo '<a href="calendar.php?ym=' . $ym . '&day=' . $date . '">';
-        if ($cov) { echo '<img src="uploads/' . h($cov['thumb_file']) . '" alt="">'; echo '<span class="day-num-badge">' . $d . '</span>'; }
+        if ($cov) { echo '<img src="' . h(photo_url($cov, 't', $posts[0]['visibility']==='private')) . '" alt="">'; echo '<span class="day-num-badge">' . $d . '</span>'; }
         else echo '<span class="day-num">' . $d . '</span>';
         if (count($posts) > 1) echo '<span class="count-badge">' . count($posts) . '</span>';
         echo '</a>';
